@@ -3,7 +3,8 @@
 import { useEffect } from "react";
 import type { Category, FullDeltaEvent, MyWaitlistEvent } from "@/types/event";
 import { useQueryStates } from "nuqs";
-import { BodyShort, VStack } from "@navikt/ds-react";
+import { BodyShort, Link as AkselLink, VStack } from "@navikt/ds-react";
+import NextLink from "next/link";
 import { homeParsers, homeView } from "@/service/overviewState";
 import { filterActiveJoinedEvents, filterHomeCategories, getEventHistory, homeDatasetKey } from "@/service/eventListQuery";
 import { matchesEventSearch } from "@/service/eventSearch";
@@ -16,8 +17,17 @@ import { useOverviewPath } from "./useOverviewPath";
 import { useBrowserNow } from "./useBrowserNow";
 import { ResultsStatus, resultsStatusMessage, useOptionalOverviewTransition } from "./overviewTransition";
 
+function getUtdelingNudge(search: string, categoryScope?: Category) {
+  const normalizedSearch = search.trim().toLocaleLowerCase("nb-NO");
+  if (categoryScope || normalizedSearch.length < 3 || !"utdeling".startsWith(normalizedSearch)) return null;
+  return <>
+    <strong>Leter du etter Utdeling?</strong>{" "}
+    <AkselLink as={NextLink} href="/utdeling" prefetch={false}>Se Utdeling-arrangementene</AkselLink>.
+  </>;
+}
+
 function emptyMessage(view: string, search: string, historyYear: number | null) {
-  if (search.trim()) return `Fant ingen arrangementer som passer «${search.trim()}».`;
+  if (search.trim()) return `Ingen treff på «${search.trim()}» i denne oversikten.`;
   switch (view) {
     case "pameldt": return historyYear !== null ? `Du har ingen tidligere påmeldinger i ${historyYear}.`
       : "Du er ikke påmeldt noen kommende arrangementer.";
@@ -56,6 +66,7 @@ export default function OverviewResults({
     }));
   const history = showPast && now !== null ? getEventHistory(searched, now, state.year) : null;
   const visible = history?.events ?? searched;
+  const nudge = fixedCategory ? null : getUtdelingNudge(state.search, categoryScope);
   const setHistory = overview?.setHistory;
   useEffect(() => {
     if (!ready || !history) return;
@@ -79,15 +90,18 @@ export default function OverviewResults({
   }, [ready, view, now, events, categoryScope, setAvailableCategoryNames]);
   useOverviewScroll(path, ready);
 
-  return <div className="w-full">
+  return <VStack gap="space-16" width="100%">
     <ResultsStatus message={resultsStatusMessage(ready, visible.length)} />
     {ready && now !== null ? (
-      <EventList fullEvents={visible} now={now} descending={showPast}
-        showFagtorsdag={!fixedCategory}
-        userEmail={fixedCategory ? undefined : userEmail}
-        emptyMessage={emptyMessage(view, state.search, history?.year ?? null)} />
+      <>
+        {nudge && visible.length > 0 && <EmptyEventList>{nudge}</EmptyEventList>}
+        <EventList fullEvents={visible} now={now} descending={showPast}
+          showFagtorsdag={!fixedCategory}
+          userEmail={fixedCategory ? undefined : userEmail}
+          emptyMessage={nudge ?? emptyMessage(view, state.search, history?.year ?? null)} />
+      </>
     ) : <EventResultsSkeleton announce={false} />}
-  </div>;
+  </VStack>;
 }
 
 export function WaitlistResults({ entries, datasetKey, categories, categoryScope }: {
@@ -100,6 +114,7 @@ export function WaitlistResults({ entries, datasetKey, categories, categoryScope
   useOverviewScroll(path, ready);
 
   const visible = ready ? entries.filter(entry => matchesEventSearch(entry, state.search)) : [];
+  const nudge = getUtdelingNudge(state.search, categoryScope);
   const status = <ResultsStatus message={resultsStatusMessage(ready, visible.length)} />;
   // Same wrapper in both states so the status region stays mounted.
   if (!ready || now === null) return <VStack gap="space-24" width="100%">{status}<EventResultsSkeleton announce={false} /></VStack>;
@@ -108,11 +123,12 @@ export function WaitlistResults({ entries, datasetKey, categories, categoryScope
     <BodyShort textColor="subtle">
       Du blir automatisk påmeldt hvis du får plass før fristen. Du kan forlate ventelisten på arrangementssiden.
     </BodyShort>
+    {nudge && visible.length > 0 && <EmptyEventList>{nudge}</EmptyEventList>}
     {visible.length ? (
       <EventDayGroups items={visible} now={now} showFagtorsdag renderItem={entry => <WaitlistEventCard entry={entry} />} />
     ) : (
-      <EmptyEventList>{state.search.trim() ? `Fant ingen arrangementer som passer «${state.search.trim()}».`
-        : "Du står ikke på noen ventelister for kommende arrangementer."}</EmptyEventList>
+      <EmptyEventList>{nudge ?? (state.search.trim() ? `Ingen treff på «${state.search.trim()}» i denne oversikten.`
+        : "Du står ikke på noen ventelister for kommende arrangementer.")}</EmptyEventList>
     )}
   </VStack>;
 }

@@ -59,6 +59,38 @@ for (const { name, path } of pages) {
   });
 }
 
+test("forsidesøk viser et tilgjengelig hint til Utdeling for prefiks fra utd til utdeling", async ({ page }) => {
+  await gotoSettled(page, "/?search=utd&extra=keep");
+  const search = page.getByRole("searchbox");
+  const link = page.getByRole("link", { name: "Se Utdeling-arrangementene", exact: true });
+  await expect(link).toBeVisible();
+  await expect(link).toHaveAttribute("href", "/utdeling");
+  await expect(page.getByText("Leter du etter Utdeling?", { exact: false })).toBeVisible();
+  await expect(page.locator("#overview-results").getByRole("link", { name: "Se Utdeling-arrangementene", exact: true })).toBeVisible();
+  await expect(page.getByText("Ingen treff på «utd» i denne oversikten.", { exact: true })).toHaveCount(0);
+  await expect(link).toHaveCount(1);
+
+  for (const value of ["utde", "utdel", "utdeli", "utdelin", "utdeling", " Utdeling "]) {
+    await search.fill(value);
+    await expect(link).toBeVisible();
+  }
+  await expectNoViolations(page);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+  for (const value of ["ut", "utdanning", "utdelinger", "annet", ""]) {
+    await search.fill(value);
+    await expect(link).toHaveCount(0);
+  }
+  expect(new URL(page.url()).searchParams.get("extra")).toBe("keep");
+
+  await gotoSettled(page, "/?tab=ventelister&search=utd");
+  await expect(link).toBeVisible();
+  await expect(page.getByText("Ingen treff på «utd» i denne oversikten.", { exact: true })).toHaveCount(0);
+  await gotoSettled(page, "/kompetanse?search=utd");
+  await expect(link).toHaveCount(0);
+  await expect(page.getByText("Ingen treff på «utd» i denne oversikten.", { exact: true })).toBeVisible();
+});
+
 test("Påmeldt kan vise tidligere påmeldinger og beholder søk og URL-valg", async ({ page }) => {
   await gotoSettled(page, "/?onlyRegistered=1&search=Arrangement+jeg+er+påmeldt&extra=keep");
   const upcoming = page.getByRole("link", { name: "Arrangement jeg er påmeldt", exact: true });
@@ -74,7 +106,7 @@ test("Påmeldt kan vise tidligere påmeldinger og beholder søk og URL-valg", as
   await history.check();
   await historyNavigation;
   await expect(page).toHaveURL(/showPast=1/);
-  await expect(page.getByText("Fant ingen arrangementer som passer «Arrangement jeg er påmeldt».", { exact: true })).toBeVisible();
+  await expect(page.getByText("Ingen treff på «Arrangement jeg er påmeldt» i denne oversikten.", { exact: true })).toBeVisible();
   await expect(upcoming).toHaveCount(0);
   await expect(mimretid).toHaveCount(0);
   await expect(years).toBeVisible();
@@ -403,10 +435,16 @@ test("forsidefiltre kombinerer tekstsøk og kategoriforslag med synlig etikett",
   const suggestion = page.getByRole("group", { name: "Kategoriforslag" })
     .getByRole("button", { name: "universell utforming", exact: true });
   await expect(suggestion).toBeVisible();
+  await search.focus();
+  const suggestionBounds = await page.getByRole("group", { name: "Kategoriforslag" }).boundingBox();
+  const focusedSearchBounds = await search.boundingBox();
+  if (!suggestionBounds || !focusedSearchBounds) throw new Error("Søk og kategoriforslag må være synlige");
+  expect(suggestionBounds.y - (focusedSearchBounds.y + focusedSearchBounds.height)).toBeGreaterThanOrEqual(16);
   await expectNoViolations(page);
   await suggestion.focus();
   await suggestion.press("Enter");
   await expect(search).toHaveValue("");
+  await expect(search).toBeFocused();
   await expect(page.getByRole("link", { name: "Arrangement jeg arrangerer", exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Arrangement jeg er påmeldt", exact: true })).toHaveCount(0);
   const removeCategory = page.getByRole("button", { name: /universell utforming/ });
@@ -420,6 +458,41 @@ test("forsidefiltre kombinerer tekstsøk og kategoriforslag med synlig etikett",
   await expect(search).toHaveValue("");
   await expect(search).toBeFocused();
   await expect(page.getByRole("link", { name: "Arrangement jeg arrangerer", exact: true })).toBeVisible();
+});
+
+test("kategoriforslag inkluderer hurtigfiltre og beholder filterreglene ved valg", async ({ page }) => {
+  await gotoSettled(page, "/?extra=keep");
+  const search = page.getByRole("searchbox");
+  const suggestions = page.getByRole("group", { name: "Kategoriforslag" });
+  const types = page.getByRole("group", { name: "Type arrangement" });
+  const categoriesInUrl = () => new URL(page.url()).searchParams.get("categories")?.split(",").sort();
+
+  await search.fill(" FAGT ");
+  const fagtorsdag = suggestions.getByRole("button", { name: "Fagtorsdag", exact: true });
+  await expect(fagtorsdag).toBeVisible();
+  await expectNoViolations(page);
+  await fagtorsdag.focus();
+  await fagtorsdag.press("Enter");
+  await expect(search).toHaveValue("");
+  await expect(search).toBeFocused();
+  await expect(types.getByRole("button", { name: "Fagtorsdag", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("link", { name: "Arrangement jeg arrangerer", exact: true })).toBeVisible();
+
+  await search.fill("kompet");
+  await suggestions.getByRole("button", { name: "Kompetanse", exact: true }).click();
+  await expect(search).toHaveValue("");
+  await expect.poll(categoriesInUrl).toEqual(["fagtorsdag", "kompetanse"]);
+  await expect(types.getByRole("button", { name: "Kompetanse", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await search.fill("kompet");
+  await expect(suggestions).toHaveCount(0);
+
+  await search.fill("sos");
+  await suggestions.getByRole("button", { name: "Sosialt", exact: true }).click();
+  await expect(search).toHaveValue("");
+  await expect.poll(categoriesInUrl).toEqual(["fagtorsdag", "sosialt"]);
+  await expect(types.getByRole("button", { name: "Kompetanse", exact: true })).toHaveAttribute("aria-pressed", "false");
+  await expect(types.getByRole("button", { name: "Sosialt", exact: true })).toHaveAttribute("aria-pressed", "true");
+  expect(new URL(page.url()).searchParams.get("extra")).toBe("keep");
 });
 
 test("Fagtorsdag kan kombineres med type og egendefinerte kategorier er synlige fra URL", async ({ page }) => {

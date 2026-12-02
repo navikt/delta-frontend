@@ -23,7 +23,8 @@ export default function EventFilters({ categories, categoryScope }: { categories
   const [state, setState] = useQueryStates(homeParsers, { history: "replace", scroll: false });
   const { pending, startTransition, allCount, availableCategoryNames, history } = useOverviewTransition();
   const view = homeView(state);
-  const searchRef = useRef<HTMLDivElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const normalizedSearch = state.search.trim().toLocaleLowerCase("nb-NO");
   const historyCounts = history?.datasetKey === homeDatasetKey(state, categories, categoryScope) && history.search === state.search
     ? history : null;
   const historyYear = state.year ?? historyCounts?.currentYear;
@@ -36,9 +37,9 @@ export default function EventFilters({ categories, categoryScope }: { categories
   const selectedCategories = categories.filter(category =>
     category.id !== categoryScope?.id && state.categories.includes(category.name) && !QUICK_FILTER_NAMES.includes(category.name));
   const visibleOptions = availableCategoryNames ?? [];
-  const categorySuggestions = state.search.trim() ? visibleOptions.filter(name =>
-    name !== categoryScope?.name && !QUICK_FILTER_NAMES.includes(name) && !state.categories.includes(name) &&
-    name.toLocaleLowerCase("nb-NO").includes(state.search.trim().toLocaleLowerCase("nb-NO"))) : [];
+  const categorySuggestions = normalizedSearch ? visibleOptions.filter(name =>
+    name !== categoryScope?.name && !state.categories.includes(name) &&
+    name.toLocaleLowerCase("nb-NO").includes(normalizedSearch)) : [];
   const visibleQuickFilters = QUICK_FILTERS.filter(filter =>
     filter.name !== categoryScope?.name && (visibleOptions.includes(filter.name) || state.categories.includes(filter.name)));
   const updateServerState = (updates: Partial<typeof state>) => {
@@ -51,10 +52,11 @@ export default function EventFilters({ categories, categoryScope }: { categories
   });
   const toggleCategory = (name: string, selected: boolean) => {
     updateServerState({
-      categories: canonicalCategoryNames(selected ? [...state.categories, name] : state.categories.filter(value => value !== name)),
+      categories: selected && QUICK_FILTER_NAMES.includes(name) ? toggleHomeQuickFilter(state.categories, name)
+        : canonicalCategoryNames(selected ? [...state.categories, name] : state.categories.filter(value => value !== name)),
       ...(selected ? { search: "" } : {}),
     });
-    searchRef.current?.querySelector("input")?.focus();
+    searchRef.current?.focus();
   };
 
   return (
@@ -80,7 +82,7 @@ export default function EventFilters({ categories, categoryScope }: { categories
             xs: "minmax(0, 1fr)",
             lg: view === "alle" && !categoryScope ? "minmax(16rem, 24rem) minmax(0, 1fr)" : "minmax(0, 24rem)",
           }}>
-            <VStack gap="space-8">
+            <VStack gap="space-16">
               <Search ref={searchRef}
                 label={view === "alle" && !categoryScope ? "Søk etter tittel, sted, arrangør eller kategorier" : "Søk etter tittel, sted eller arrangør"}
                 hideLabel={false} variant="simple" size="small" value={state.search}
@@ -102,7 +104,7 @@ export default function EventFilters({ categories, categoryScope }: { categories
                     {categorySuggestions.map(name => (
                       <Chips.Toggle key={name} selected={false} checkmark={false}
                         onClick={() => toggleCategory(name, true)}>
-                        {name}
+                        {QUICK_FILTERS.find(filter => filter.name === name)?.label ?? name}
                       </Chips.Toggle>
                     ))}
                   </Chips>

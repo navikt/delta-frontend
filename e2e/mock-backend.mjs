@@ -62,6 +62,7 @@ const events = () => [
     "e-hosted",
     {
       title: "Arrangement jeg arrangerer",
+      signupDeadline: undefined,
       participantLimit: 10,
       roomName: "Møterom Glitre",
       roomEmail: "glitre@nav.no",
@@ -72,12 +73,12 @@ const events = () => [
   ),
   fullEvent(
     "e-joined",
-    { title: "Arrangement jeg er påmeldt", startTime: localIso(3, 10), endTime: localIso(3, 11) },
+    { title: "Arrangement jeg er påmeldt", signupDeadline: undefined, startTime: localIso(3, 10), endTime: localIso(3, 11) },
     { participants: [ME], eventCategories: [categories[1]] },
   ),
   fullEvent(
     "e-full",
-    { title: "Fullt arrangement med venteliste", participantLimit: 1, waitlistEnabled: true, startTime: localIso(2, 12), endTime: localIso(2, 17) },
+    { title: "Fullt arrangement med venteliste", signupDeadline: undefined, participantLimit: 1, waitlistEnabled: true, startTime: localIso(2, 12), endTime: localIso(2, 17) },
     { participants: [OTHER] },
   ),
   fullEvent(

@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: 26.x
           registry-url: https://npm.pkg.github.com
@@ -47,12 +47,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: nais/deploy/actions/deploy@7b60caaded00332e9aa117a8342daa0876851dfe
+      - uses: nais/deploy/actions/deploy@c9daf8cb60fe658773964ad6d548d92d441705c7
         env:
           CLUSTER: dev-gcp
           RESOURCE: nais-dev.yaml
           IMAGE: ${{ needs.build.outputs.image }}
-      - uses: nais/deploy/actions/deploy@7b60caaded00332e9aa117a8342daa0876851dfe
+      - uses: nais/deploy/actions/deploy@c9daf8cb60fe658773964ad6d548d92d441705c7
         if: github.ref == 'refs/heads/main'
         env:
           CLUSTER: prod-gcp
@@ -82,6 +82,6 @@ jobs:
           format: 'sarif'
           scanners: 'secret'
           output: 'trivy.sarif'
-      - uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066
+      - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3
         with:
           sarif_file: 'trivy.sarif'

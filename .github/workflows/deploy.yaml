@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: 26.x
           registry-url: https://npm.pkg.github.com
@@ -31,7 +31,7 @@ jobs:
         run: npm run build
 
       - name: Push docker image to GAR
-        uses: nais/docker-build-push@588f76a6f45aeb1e75d5e8417ec6ef6d79b2b39f
+        uses: nais/docker-build-push@2cbd64fdee88210aa12d6e871b4672f036a55ee7
         id: docker-build-push
         with:
           team: delta
@@ -47,12 +47,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: nais/deploy/actions/deploy@7b60caaded00332e9aa117a8342daa0876851dfe
+      - uses: nais/deploy/actions/deploy@35c909a539abe11f58759a953a131cb33236248d
         env:
           CLUSTER: dev-gcp
           RESOURCE: nais-dev.yaml
           IMAGE: ${{ needs.build.outputs.image }}
-      - uses: nais/deploy/actions/deploy@7b60caaded00332e9aa117a8342daa0876851dfe
+      - uses: nais/deploy/actions/deploy@35c909a539abe11f58759a953a131cb33236248d
         if: github.ref == 'refs/heads/main'
         env:
           CLUSTER: prod-gcp
@@ -82,6 +82,6 @@ jobs:
           format: 'sarif'
           scanners: 'secret'
           output: 'trivy.sarif'
-      - uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066
+      - uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c
         with:
           sarif_file: 'trivy.sarif'
